@@ -20,7 +20,9 @@ commands from the repository root.
 - `Dockerfile` defines the container; `INSTALL.sh` and
   `hover-dns-updater.service` install and run the systemd service.
 - `.github/workflows/` contains the Python and Docker CI workflows.
-- `scripts/create-release.sh` publishes release images, Git tags, and GitHub Releases.
+- `.github/workflows/release.yml` publishes Docker images and GitHub Releases
+  when a `v*` tag is pushed; `scripts/update-release-readme.py` updates the
+  README version row on `main`.
 
 ## Isolated Python environment
 
@@ -66,11 +68,13 @@ can change unrelated files, so inspect its effects before including them.
 CI tests Python 3.15, enforces 80% statement coverage, and uploads
 the Python 3.15 coverage report to Coveralls.
 Check the Docker workflow and Dockerfile when changing container behavior.
-Docker CI smoke-tests the production image; the full suite, including release
-script tests, runs in Python CI. The Docker builder installs only runtime
+Docker CI smoke-tests the production image; the full suite runs in Python CI.
+The release workflow requires `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, and
+`RELEASE_BRANCH_TOKEN` repository secrets; the latter must be allowed to push
+the README update to protected `main`. The Docker builder installs only runtime
 dependencies into a virtual environment copied to the production stage. The
 Dockerfile's `testing` stage builds on the builder, adds development
-dependencies, git, and the test files, and runs pytest as its command
+dependencies and the test files, and runs pytest as its command
 (`docker build --target testing -t hover-dns-updater:testing . && docker run
 --rm hover-dns-updater:testing`); the production stage remains the final,
 default build target and contains no test files.

@@ -16,14 +16,10 @@ RUN poetry install --only main --no-interaction --no-ansi
 
 FROM builder AS testing
 
-# git is required by the release script tests.
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends git \
-  && rm -rf /var/lib/apt/lists/*
-
 RUN poetry install --no-interaction --no-ansi
 
 COPY INSTALL.sh hover-dns-updater.service ./
+COPY .github/workflows/release.yml ./.github/workflows/release.yml
 COPY scripts ./scripts
 COPY tests ./tests
 

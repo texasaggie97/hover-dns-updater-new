@@ -184,40 +184,38 @@ restart a container solely because it becomes unhealthy.
 Releasing
 =========
 
-Before releasing, authenticate Docker to Docker Hub and the GitHub CLI (`gh`)
-to GitHub, and ensure Git can push to the GitHub `origin` remote. The working
-tree must be clean: no staged, unstaged, or untracked changes (ignored files
-are allowed).
-
-Run the script with a version, with or without a leading `v`:
+Push a version tag to trigger the release workflow:
 
 ```sh
-./scripts/create-release.sh v1.2.3
-./scripts/create-release.sh v1.2.4 --prerelease
+git tag v2.1.0
+git push origin v2.1.0
 ```
 
-The script:
+Tags must use `vMAJOR.MINOR.PATCH`, optionally followed by a prerelease suffix
+such as `-rc.1` or `-beta.2`; choose the suffix before pushing. The workflow
+updates the README Versions row on `main` in a separate commit, then builds
+the image from the tagged commit, pushes
+`texasaggie97/hover-dns-updater:<tag>`, and creates a GitHub Release with
+generated notes. Prereleases are marked as such and do not update `latest`;
+stable releases promote their image to `latest` after the GitHub Release.
+Because the tag already exists, its README does not contain the separate
+version update unless it was updated before tagging. Review open pull requests
+and select the intended commit before pushing the tag; the workflow does not
+perform an interactive confirmation.
 
-1. Checks out `main` if necessary and fast-forwards it from `main` at the
-   `origin` push destination. If local `main` is ahead or has diverged,
-   reconcile it before retrying. Git must be able to switch and update
-   branches without overwriting local or ignored files.
-2. Lists open GitHub pull requests and asks for confirmation to continue. It
-   exits if confirmation is not given.
-3. Updates the README `Versions` row, commits it if changed, and pushes `main`
-   to `origin` before building from committed `HEAD`.
-4. Pushes the versioned Docker image and matching Git tag, then creates a
-   GitHub Release with generated notes. It marks prereleases on GitHub and
-   pushes `latest` only for stable releases.
-
-Stable releases replace the listed version; a prerelease is also listed when
-its version is newer than the latest stable version. For a prerelease without a
-suffix, the script checks `origin` and uses the next RC number after the
-highest existing matching tag, starting with `-rc.1`.
-Specify a suffix such as `v1.2.4-beta.2` with `--prerelease` to use it unchanged.
-
-If publishing fails partway through, inspect the README commit, remote `main`,
-image, Git tag, and GitHub Release before completing or retrying manually.
+The repository Actions secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`
+must contain Docker Hub credentials with permission to push the image. Missing
+publication secrets fail the job before it commits the README update. The
+`RELEASE_BRANCH_TOKEN` secret must contain a GitHub token with repository
+contents read/write permission from an account allowed to bypass `main` branch
+protection. For the current branch rules, an administrator's fine-grained
+personal access token scoped to this repository can be used. Limit access to
+creating release tags, because the workflow uses this token to update `main`.
+Add the token as a repository Actions secret in GitHub settings or with
+`gh secret set RELEASE_BRANCH_TOKEN`.
+The workflow's `GITHUB_TOKEN` separately needs permission to create releases.
+If publication fails, inspect the workflow log, README commit, image, and
+GitHub Release before retrying the run.
 
 Contributing
 ============
