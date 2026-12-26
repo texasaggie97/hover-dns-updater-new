@@ -23,6 +23,8 @@ commands from the repository root.
 - `.github/workflows/release.yml` publishes Docker images and GitHub Releases
   when a `v*` tag is pushed; `scripts/update-release-readme.py` updates the
   README version row on `main`.
+- `renovate.json` configures Mend Renovate weekly, grouped dependency updates
+  for Poetry, GitHub Actions, and the Dockerfile.
 
 ## Isolated Python environment
 
@@ -82,6 +84,17 @@ default build target and contains no test files.
 Always restrict local flake8 to project paths as shown above, so an unrestricted
 scan does not lint installed dependencies. The root `.flake8` file configures
 flake8 and excludes `.venv`.
+
+## Renovate
+
+Renovate runs weekly on Monday morning (America/Chicago) and opens grouped pull
+requests for Poetry dependencies, GitHub Actions, and Dockerfile container
+images after a 7-day minimum release age. Python or CI toolchain version bumps
+such as `python:3.15-slim` also touch the CI matrix and the Docker smoke-test
+version assertion in `.github/workflows/test-docker.yml`, so validate those
+pull requests against both workflows. Avoid floating tags or digest pinning
+changes unless the configuration in `renovate.json` is updated in the same
+change.
 
 ## Maintenance
 
