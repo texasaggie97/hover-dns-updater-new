@@ -15,7 +15,8 @@ commands from the repository root.
   constants, exception, and CLI orchestration modules. Poetry installs the
   `hover-dns-updater` console entry point.
 - `tests/` contains config and API unit tests, integration tests, installer
-  tests, and shared fixtures in `conftest.py`.
+  tests, release workflow tests, toolchain version consistency tests, and
+  shared fixtures in `conftest.py`.
 - `pyproject.toml` and `poetry.lock` define Python dependencies and tooling.
 - `Dockerfile` defines the container; `INSTALL.sh` and
   `hover-dns-updater.service` install and run the systemd service.
@@ -83,18 +84,23 @@ default build target and contains no test files.
 
 Always restrict local flake8 to project paths as shown above, so an unrestricted
 scan does not lint installed dependencies. The root `.flake8` file configures
-flake8 and excludes `.venv`.
+flake8 and excludes `.venv`. `tests/test_toolchain_versions.py` asserts the
+Python minor version and Poetry version agree across `Dockerfile`,
+`pyproject.toml`, both CI workflows, `INSTALL.sh`, `hover-dns-updater.service`,
+and `tests/test_installer.py`; update all of them together when bumping the
+runtime or Poetry.
 
 ## Renovate
 
 Renovate runs weekly on Monday morning (America/Chicago) and opens grouped pull
-requests for Poetry dependencies, GitHub Actions, and Dockerfile container
-images after a 7-day minimum release age. Python or CI toolchain version bumps
-such as `python:3.15-slim` also touch the CI matrix and the Docker smoke-test
-version assertion in `.github/workflows/test-docker.yml`, so validate those
-pull requests against both workflows. Avoid floating tags or digest pinning
-changes unless the configuration in `renovate.json` is updated in the same
-change.
+requests for non-major Poetry dependencies, GitHub Actions, and Dockerfile
+container images after a 7-day minimum release age; major updates arrive as
+individual pull requests. Python runtime major/minor bumps require Dependency
+Dashboard approval, and because the version is pinned in multiple files such a
+bump must update `Dockerfile`, `pyproject.toml`, both CI workflows,
+`INSTALL.sh`, `hover-dns-updater.service`, and `tests/test_installer.py`
+together; `tests/test_toolchain_versions.py` fails with the list of files that
+still disagree.
 
 ## Maintenance
 
