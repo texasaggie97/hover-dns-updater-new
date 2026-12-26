@@ -1,0 +1,32 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "America/Chicago",
+  "schedule": ["* 5-8 * * 1"],
+  "minimumReleaseAge": "7 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "internalChecksFilter": "strict",
+  "labels": ["dependencies"],
+  "prConcurrentLimit": 10,
+  "prHourlyLimit": 2,
+  "packageRules": [
+    {
+      "description": "Python dependency updates: one grouped PR per week",
+      "matchManagers": ["poetry"],
+      "groupName": "python dependencies",
+      "groupSlug": "python-dependencies"
+    },
+    {
+      "description": "GitHub Actions updates: one grouped PR per week",
+      "matchManagers": ["github-actions"],
+      "groupName": "github actions",
+      "groupSlug": "github-actions"
+    },
+    {
+      "description": "Container image updates: one grouped PR per week",
+      "matchManagers": ["dockerfile"],
+      "groupName": "container images",
+      "groupSlug": "container-images"
+    }
+  ]
+}
