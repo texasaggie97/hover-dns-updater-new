@@ -100,7 +100,10 @@ Dashboard approval, and because the version is pinned in multiple files such a
 bump must update `Dockerfile`, `pyproject.toml`, both CI workflows,
 `INSTALL.sh`, `hover-dns-updater.service`, and `tests/test_installer.py`
 together; `tests/test_toolchain_versions.py` fails with the list of files that
-still disagree.
+still disagree. The Dockerfile uses the floating `python:3.15-slim` tag, so
+3.15.x dot releases are picked up on the next image build rather than by a
+Renovate pull request; Python minor versions are only proposed once released
+and approved on the Dependency Dashboard.
 
 ## Maintenance
 
