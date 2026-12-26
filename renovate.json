@@ -11,22 +11,32 @@
   "prHourlyLimit": 2,
   "packageRules": [
     {
-      "description": "Python dependency updates: one grouped PR per week",
+      "description": "Python dependency non-major updates: one grouped PR per week",
       "matchManagers": ["poetry"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
       "groupName": "python dependencies",
       "groupSlug": "python-dependencies"
     },
     {
-      "description": "GitHub Actions updates: one grouped PR per week",
+      "description": "GitHub Actions non-major updates: one grouped PR per week",
       "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
       "groupName": "github actions",
       "groupSlug": "github-actions"
     },
     {
-      "description": "Container image updates: one grouped PR per week",
+      "description": "Container image non-major updates: one grouped PR per week",
       "matchManagers": ["dockerfile"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
       "groupName": "container images",
       "groupSlug": "container-images"
+    },
+    {
+      "description": "Python runtime major/minor bumps touch pinned toolchain files; require dashboard approval",
+      "matchManagers": ["dockerfile"],
+      "matchPackageNames": ["python"],
+      "matchUpdateTypes": ["major", "minor"],
+      "dependencyDashboardApproval": true
     }
   ]
 }
