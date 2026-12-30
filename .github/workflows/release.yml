@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out release tag
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           path: release-source
 
@@ -65,7 +65,7 @@ jobs:
           fi
 
       - name: Check out main for the README update
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: main
           path: release-main
