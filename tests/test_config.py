@@ -158,7 +158,7 @@ class TestHoverConfigValidation:
         config_file = tmp_path / "config-no-user.json"
         config_data = {
             "password": "testpass",
-            "toptkey": "JBSWY3DPEBLW64TMMQ======",
+            "toptkey": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
             "dns_ids": ["dns123"],
             "logfile": None,
         }
@@ -188,7 +188,7 @@ class TestHoverConfigValidation:
         config_file = tmp_path / "config-no-pass.json"
         config_data = {
             "username": "ENV",
-            "toptkey": "JBSWY3DPEBLW64TMMQ======",
+            "toptkey": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
             "dns_ids": ["dns123"],
             "logfile": None,
         }
@@ -247,7 +247,7 @@ class TestHoverConfigValidation:
         # Set required env vars to get past auth checks
         monkeypatch.setenv("USERNAME", "testuser")
         monkeypatch.setenv("PASSWORD", "testpass")
-        monkeypatch.setenv("TOPTKEY", "JBSWY3DPEBLW64TMMQ======")
+        monkeypatch.setenv("TOPTKEY", "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP")
 
         config_file = tmp_path / "config-no-dns.json"
         config_data = {
@@ -312,7 +312,7 @@ class TestHoverConfigCLIOverrides:
         config_data = {
             "username": "testuser",
             "password": "testpass",
-            "toptkey": "JBSWY3DPEBLW64TMMQ======",
+            "toptkey": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
             "dns_ids": ["dns123"],
             "logfile": None,
             "run-as-service": True,
@@ -344,7 +344,7 @@ class TestHoverConfigEnvVarSubstitution:
         config_data = {
             "username": "testuser",
             "password": "ENV",
-            "toptkey": "JBSWY3DPEBLW64TMMQ======",
+            "toptkey": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
             "dns_ids": ["dns123"],
             "logfile": None,
             "run-as-service": False,
@@ -434,7 +434,7 @@ class TestHoverConfigEnvVarSubstitution:
         config_data = {
             "username": "testuser",
             "password": "testpass",
-            "toptkey": "JBSWY3DPEBLW64TMMQ======",
+            "toptkey": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
             "dns_ids": ["ENV"],
             "logfile": None,
             "run-as-service": False,
@@ -471,7 +471,7 @@ class TestHoverConfigFileOperations:
         config_data = {
             "username": "testuser",
             "password": "testpass",
-            "toptkey": "JBSWY3DPEBLW64TMMQ======",
+            "toptkey": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
             "dns_ids": ["dns123"],
             "logfile": None,
             "run-as-service": False,
@@ -532,7 +532,7 @@ class TestHoverConfigFileOperations:
         config_data = {
             "username": "testuser",
             "password": "testpass",
-            "toptkey": "JBSWY3DPEBLW64TMMQ======",
+            "toptkey": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
             "dns_ids": ["dns123"],
             "logfile": str(log_file),
             "run-as-service": False,
@@ -563,7 +563,7 @@ class TestHoverConfigEdgeCases:
         config_data = {
             "username": "testuser",
             "password": "testpass",
-            "toptkey": "JBSWY3DPEBLW64TMMQ======",
+            "toptkey": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
             "dns_ids": [],
             "logfile": None,
             "run-as-service": False,
@@ -590,7 +590,7 @@ class TestHoverConfigEdgeCases:
         config_data = {
             "username": "testuser",
             "password": "testpass",
-            "toptkey": "JBSWY3DPEBLW64TMMQ======",
+            "toptkey": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
             "dns_ids": ["only-one"],
             "logfile": None,
             "run-as-service": False,
@@ -618,7 +618,7 @@ class TestHoverConfigEdgeCases:
         config_data = {
             "username": "testuser",
             "password": "testpass",
-            "toptkey": "JBSWY3DPEBLW64TMMQ======",
+            "toptkey": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
             "dns_ids": dns_ids,
             "logfile": None,
             "run-as-service": False,
@@ -645,7 +645,7 @@ class TestHoverConfigEdgeCases:
         config_data = {
             "username": "testuser",
             "password": "testpass",
-            "toptkey": "JBSWY3DPEBLW64TMMQ======",
+            "toptkey": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
             "dns_ids": ["dns123"],
             "logfile": None,
             "run-as-service": False,
@@ -673,7 +673,7 @@ class TestHoverConfigEdgeCases:
         config_data = {
             "username": long_string,
             "password": long_string,
-            "toptkey": "JBSWY3DPEBLW64TMMQ======",
+            "toptkey": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
             "dns_ids": ["dns123"],
             "logfile": None,
             "run-as-service": False,
@@ -702,7 +702,7 @@ class TestHoverConfigEdgeCases:
         config_data = {
             "username": "user" + special_chars,
             "password": "pass" + special_chars,
-            "toptkey": "JBSWY3DPEBLW64TMMQ======",
+            "toptkey": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
             "dns_ids": ["dns123"],
             "logfile": None,
             "run-as-service": False,

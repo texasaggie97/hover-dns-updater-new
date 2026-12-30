@@ -12,7 +12,7 @@ def sample_config_data():
     return {
         "username": "testuser",
         "password": "testpass",
-        "toptkey": "JBSWY3DPEBLW64TMMQ======",
+        "toptkey": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
         "dns_ids": ["dns123", "dns456"],
         "logfile": None,
         "run-as-service": False,

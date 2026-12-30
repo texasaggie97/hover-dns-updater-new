@@ -48,9 +48,9 @@ Use `--poll-time` to override the polling interval in whole seconds when
 running with `--service`.
 
 Run `poetry run hover-dns-updater --test` to check configuration offline.
-It validates required values, DNS IDs, the Base32 TOTP key, the non-negative
-polling interval, and the log path, then prints a summary with the password and
-TOTP key redacted. It does not open the log file or verify Hover credentials or
+It validates required values, DNS IDs, the Base32 TOTP key (at least 128 bits),
+the non-negative polling interval, and the log path, then prints a summary with
+the password and TOTP key redacted. It does not open the log file or verify Hover credentials or
 DNS records. It exits nonzero for invalid configuration. As with normal
 startup, a missing configuration file is created with defaults and the command
 exits nonzero.
@@ -60,7 +60,8 @@ Hover TOPT Key:
 
 -   Login to [Hover.com](https://hover.com)
 -   Enable 2FA and manually setup mobile app with the secret key.  Save secret key as configuration value 'toptkey'.
-    ** Note: remove spaces from key displayed at end of text "If you can't scan the code, enter this secret key manually: xxxx xxxx xxxx xxxx xxxx xxxx xx"
+    ** Note: remove spaces from key displayed at end of text "If you can't scan the code, enter this secret key manually: xxxx xxxx xxxx xxxx xxxx xxxx xx".
+    Hover's key is 26 Base32 characters (128 bits); shorter secrets are rejected by `--test`.
     (https://help.hover.com/hc/en-us/articles/217282267-Enable-two-step-sign-in-on-your-Hover-account)
 
 Hover DNS IDs:

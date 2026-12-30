@@ -19,7 +19,7 @@ class TestHoverConfigLoading:
 
         assert config.USERNAME == "testuser"
         assert config.PASSWORD == "testpass"
-        assert config.TOPTKEY == "JBSWY3DPEBLW64TMMQ======"
+        assert config.TOPTKEY == "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
         assert config.DNS_IDS == ["dns123", "dns456"]
 
     def test_config_creates_default_on_missing_file(self, tmp_path, mocker):
@@ -80,7 +80,7 @@ class TestHoverConfigLoading:
         config_data = {
             "username": "ENV",
             "password": "testpass",
-            "toptkey": "JBSWY3DPEBLW64TMMQ======",
+            "toptkey": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
             "dns_ids": ["dns123"],
             "logfile": None,
             "run-as-service": False,
@@ -109,7 +109,7 @@ class TestHoverConfigLoading:
         config_data = {
             "username": "testuser",
             "password": "testpass",
-            "toptkey": "JBSWY3DPEBLW64TMMQ======",
+            "toptkey": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
             "dns_ids": ["ENV"],
             "logfile": None,
             "run-as-service": False,
@@ -438,7 +438,7 @@ class TestMainLoop:
         config.DNS_IDS = ["dns123"]
         config.USERNAME = "testuser"
         config.PASSWORD = "testpass"
-        config.TOPTKEY = "JBSWY3DPEBLW64TMMQ======"
+        config.TOPTKEY = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
 
         # Setup mocks that will raise KeyboardInterrupt
         signin_response = Mock()

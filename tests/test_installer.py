@@ -124,7 +124,11 @@ def test_script_and_installed_command_match_from_another_directory(
 
 @pytest.mark.parametrize("installed", [False, True])
 @pytest.mark.parametrize(
-    ("toptkey", "poll_time"), [("JBSWY3DPEBLW64TMMQ======", 600), ("mzxw6", 0)]
+    ("toptkey", "poll_time"),
+    [
+        ("JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", 600),
+        ("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", 0),
+    ],
 )
 def test_offline_config_check_redacts_secrets_and_succeeds(
     tmp_path, sample_config_data, installed, toptkey, poll_time
@@ -169,6 +173,8 @@ def test_offline_config_check_redacts_secrets_and_succeeds(
         ("password", " ", "PASSWORD"),
         ("toptkey", "", "TOPTKEY"),
         ("toptkey", "invalid-secret!", "Base32"),
+        ("toptkey", "mzxw6", "Base32"),
+        ("toptkey", "JBSWY3DPEHPK3PXPJBSW", "128 bits"),
         ("dns_ids", [], "DNS_IDS"),
         ("dns_ids", [""], "DNS_IDS"),
         ("dns_ids", [123], "DNS_IDS"),
@@ -205,7 +211,7 @@ def test_offline_config_check_rejects_invalid_values(
     assert message in result.stderr
     assert "testpass" not in result.stdout + result.stderr
     assert "invalid-secret!" not in result.stdout + result.stderr
-    assert "JBSWY3DPEBLW64TMMQ======" not in result.stdout + result.stderr
+    assert "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP" not in result.stdout + result.stderr
 
 
 @pytest.mark.parametrize("logfile", [None, "output.log"])
