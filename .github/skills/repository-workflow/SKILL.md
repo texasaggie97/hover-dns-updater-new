@@ -92,18 +92,22 @@ runtime or Poetry.
 
 ## Renovate
 
-Renovate runs weekly on Monday morning (America/Chicago) and opens grouped pull
-requests for non-major Poetry dependencies, GitHub Actions, and Dockerfile
-container images after a 7-day minimum release age; major updates arrive as
-individual pull requests. Python runtime major/minor bumps require Dependency
-Dashboard approval, and because the version is pinned in multiple files such a
-bump must update `Dockerfile`, `pyproject.toml`, both CI workflows,
-`INSTALL.sh`, `hover-dns-updater.service`, and `tests/test_installer.py`
-together; `tests/test_toolchain_versions.py` fails with the list of files that
-still disagree. The Dockerfile uses the floating `python:3.15-slim` tag, so
-3.15.x dot releases are picked up on the next image build rather than by a
-Renovate pull request; Python minor versions are only proposed once released
-and approved on the Dependency Dashboard.
+Renovate opens grouped pull requests for non-major Poetry dependencies, GitHub
+Actions, and Dockerfile container images after a 7-day minimum release age;
+major updates arrive as individual pull requests. The Poetry CLI pin is tracked
+in both `Dockerfile` (`POETRY_VERSION`) and `.github/workflows/test-package.yml`
+(`poetry-version`, via `abatilo/actions-poetry`) and grouped as `poetry
+toolchain` so both files update in a single pull request;
+`tests/test_toolchain_versions.py` verifies the pins match. Python runtime
+major/minor bumps require Dependency Dashboard approval, and because the
+version is pinned in multiple files such a bump must update `Dockerfile`,
+`pyproject.toml`, both CI workflows, `INSTALL.sh`,
+`hover-dns-updater.service`, and `tests/test_installer.py` together;
+`tests/test_toolchain_versions.py` fails with the list of files that still
+disagree. The Dockerfile uses the floating `python:3.15-slim` tag, so 3.15.x
+dot releases are picked up on the next image build rather than by a Renovate
+pull request; Python minor versions are only proposed once released and
+approved on the Dependency Dashboard.
 
 ## Maintenance
 
