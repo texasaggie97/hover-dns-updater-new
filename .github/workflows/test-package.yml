@@ -21,7 +21,7 @@ jobs:
           python -m pip install --upgrade pip
 
       - name: Setup poetry
-        uses: abatilo/actions-poetry@v2.1.6
+        uses: abatilo/actions-poetry@v2.4.0
         with:
           poetry-version: 2.5.3
 
