@@ -11,6 +11,7 @@ import os
 import pprint
 import sys
 import time
+import warnings
 from pathlib import Path
 
 import pyotp
@@ -123,9 +124,14 @@ def _test_config(config):
 
     if isinstance(config.TOPTKEY, str) and config.TOPTKEY.strip():
         try:
-            pyotp.TOTP(config.TOPTKEY).byte_secret()
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always", pyotp.InsecureSecretWarning)
+                pyotp.TOTP(config.TOPTKEY).byte_secret()
         except (binascii.Error, ValueError):
             errors.append("TOPTKEY must be a valid Base32 TOTP key")
+        else:
+            if any(issubclass(w.category, pyotp.InsecureSecretWarning) for w in caught):
+                errors.append("TOPTKEY must be at least 128 bits")
 
     if (
         not isinstance(config.DNS_IDS, list)

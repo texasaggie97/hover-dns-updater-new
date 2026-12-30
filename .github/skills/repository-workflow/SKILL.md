@@ -88,7 +88,9 @@ flake8 and excludes `.venv`. `tests/test_toolchain_versions.py` asserts the
 Python minor version and Poetry version agree across `Dockerfile`,
 `pyproject.toml`, both CI workflows, `INSTALL.sh`, `hover-dns-updater.service`,
 and `tests/test_installer.py`; update all of them together when bumping the
-runtime or Poetry.
+runtime or Poetry. TOTP values in fixtures and smoke tests must be Base32
+secrets of at least 128 bits; pyotp rejects secrets below 80 bits and warns
+below 128 bits, which `--test` reports as a configuration error.
 
 ## Renovate
 

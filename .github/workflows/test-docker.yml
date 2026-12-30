@@ -47,10 +47,10 @@ jobs:
             --env DNS1=ci-dns
             --env LOGFILE=/tmp/ci.log
           )
-          script_output="$(docker run "${options[@]}" --env TOPTKEY=JBSWY3DPEBLW64TMMQ====== \
+          script_output="$(docker run "${options[@]}" --env TOPTKEY=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP \
             "$PRODUCTION_TEST_TAG" \
             python hover-dns-updater.py --service --poll-time 123 --test)"
-          command_output="$(docker run "${options[@]}" --env TOPTKEY=JBSWY3DPEBLW64TMMQ====== \
+          command_output="$(docker run "${options[@]}" --env TOPTKEY=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP \
             "$PRODUCTION_TEST_TAG" \
             hover-dns-updater --service --poll-time 123 --test)"
           test "$script_output" = "$command_output"
