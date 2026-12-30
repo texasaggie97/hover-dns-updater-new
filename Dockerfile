@@ -3,7 +3,7 @@ FROM python:3.15-slim AS builder
 WORKDIR /hover-dns-updater
 
 ENV POETRY_NO_INTERACTION=1 \
-  POETRY_VERSION=2.5.2
+  POETRY_VERSION=2.5.3
 
 RUN pip install "poetry==$POETRY_VERSION" && python -m venv /opt/venv
 
