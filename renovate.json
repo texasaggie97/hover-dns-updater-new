@@ -4,6 +4,7 @@
   "timezone": "America/Chicago",
   "minimumReleaseAge": "7 days",
   "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "rebaseWhen": "behind-base-branch",
   "internalChecksFilter": "strict",
   "labels": ["dependencies"],
   "prConcurrentLimit": 10,
