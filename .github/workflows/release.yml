@@ -6,14 +6,27 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-publishing
   queue: max
 
 jobs:
+  test-package:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/test-package.yml
+
+  test-docker:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/test-docker.yml
+
   release:
+    needs: [test-package, test-docker]
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - name: Check out release tag
@@ -45,15 +58,6 @@ jobs:
             echo "prerelease=$prerelease"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Check README update credentials
-        env:
-          RELEASE_BRANCH_TOKEN: ${{ secrets.RELEASE_BRANCH_TOKEN }}
-        run: |
-          if [[ -z "$RELEASE_BRANCH_TOKEN" ]]; then
-            echo "::error::Set the RELEASE_BRANCH_TOKEN secret to a token allowed to push to main."
-            exit 1
-          fi
-
       - name: Check Docker Hub credentials
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -62,25 +66,6 @@ jobs:
           if [[ -z "$DOCKERHUB_USERNAME" || -z "$DOCKERHUB_TOKEN" ]]; then
             echo "::error::Set the DOCKERHUB_USERNAME and DOCKERHUB_TOKEN secrets to credentials that can push the image."
             exit 1
-          fi
-
-      - name: Check out main for the README update
-        uses: actions/checkout@v7
-        with:
-          ref: main
-          path: release-main
-          token: ${{ secrets.RELEASE_BRANCH_TOKEN }}
-
-      - name: Update README on main
-        shell: bash
-        run: |
-          python release-source/scripts/update-release-readme.py "$GITHUB_REF_NAME" release-main/README.md
-          git -C release-main config user.name "github-actions[bot]"
-          git -C release-main config user.email "github-actions[bot]@users.noreply.github.com"
-          git -C release-main add README.md
-          if ! git -C release-main diff --cached --quiet; then
-            git -C release-main commit -m "Update README versions for $GITHUB_REF_NAME"
-            git -C release-main push origin HEAD:main
           fi
 
       - name: Set up Docker Buildx

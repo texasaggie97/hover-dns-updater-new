@@ -1,0 +1,156 @@
+name: Prepare release
+
+on:
+  schedule:
+    - cron: "0 13 1 * *"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (vMAJOR.MINOR.PATCH, optional prerelease suffix)"
+        required: true
+        type: string
+      description:
+        description: "Annotated tag message (defaults to generated release notes)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-preparation
+  queue: max
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+    steps:
+      - name: Check release credentials
+        env:
+          RELEASE_BRANCH_TOKEN: ${{ secrets.RELEASE_BRANCH_TOKEN }}
+        run: |
+          if [[ -z "$RELEASE_BRANCH_TOKEN" ]]; then
+            echo "::error::Set the RELEASE_BRANCH_TOKEN secret to a token allowed to push release branches and tags and open pull requests."
+            exit 1
+          fi
+
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          token: ${{ secrets.RELEASE_BRANCH_TOKEN }}
+          fetch-depth: 0
+
+      - name: Plan release
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          TAG_INPUT: ${{ inputs.tag }}
+        run: |
+          if [[ "$EVENT_NAME" == "schedule" ]]; then
+            python scripts/plan-release.py --scheduled
+          else
+            python scripts/plan-release.py --tag "$TAG_INPUT"
+          fi
+
+      - name: Update README on a release branch
+        if: steps.release.outputs.skip != 'true'
+        id: readme
+        shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          BRANCH: ${{ steps.release.outputs.branch }}
+        run: |
+          python scripts/update-release-readme.py "$TAG" README.md
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- README.md; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git checkout -b "$BRANCH"
+          git add README.md
+          git commit -m "Update README versions for $TAG"
+          git push origin "HEAD:refs/heads/$BRANCH"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Open README pull request
+        if: steps.release.outputs.skip != 'true' && steps.readme.outputs.changed == 'true'
+        id: pr
+        shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          BRANCH: ${{ steps.release.outputs.branch }}
+          GH_TOKEN: ${{ secrets.RELEASE_BRANCH_TOKEN }}
+        run: |
+          url="$(gh pr create \
+            --repo "$GITHUB_REPOSITORY" \
+            --base main \
+            --head "$BRANCH" \
+            --title "Update README versions for $TAG" \
+            --body "Update the README Versions row for $TAG.")"
+          number="$(gh pr view "$url" --repo "$GITHUB_REPOSITORY" --json number --jq .number)"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for pull request checks
+        if: steps.pr.outputs.number != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          checks=0
+          for _ in $(seq 1 30); do
+            checks="$(gh pr checks "$NUMBER" --repo "$GITHUB_REPOSITORY" --json name --jq 'length' 2>/dev/null || echo 0)"
+            if [[ "$checks" -ge 2 ]]; then
+              break
+            fi
+            sleep 10
+          done
+          if [[ "$checks" -lt 2 ]]; then
+            echo "::error::Expected the Python and Docker test checks on pull request #$NUMBER" >&2
+            exit 1
+          fi
+          gh pr checks "$NUMBER" --repo "$GITHUB_REPOSITORY" --watch --interval 10
+
+      - name: Merge README pull request
+        if: steps.pr.outputs.number != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          gh pr merge "$NUMBER" --repo "$GITHUB_REPOSITORY" --merge --delete-branch
+          git fetch origin main
+
+      - name: Generate release notes
+        if: steps.release.outputs.skip != 'true'
+        shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          PREVIOUS_TAG: ${{ steps.release.outputs.previous_tag }}
+          DESCRIPTION: ${{ inputs.description }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [[ -n "$DESCRIPTION" ]]; then
+            printf '%s\n' "$DESCRIPTION" > annotation.txt
+          else
+            python scripts/generate-release-notes.py "$TAG" "$PREVIOUS_TAG" > annotation.txt
+          fi
+
+      - name: Create and push annotated release tag
+        if: steps.release.outputs.skip != 'true'
+        shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          git tag -a "$TAG" -F annotation.txt refs/remotes/origin/main
+          git push origin "refs/tags/$TAG"

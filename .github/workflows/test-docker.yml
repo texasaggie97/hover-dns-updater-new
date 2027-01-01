@@ -1,6 +1,10 @@
 name: Test docker file
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
 
 env:
   PRODUCTION_TEST_TAG: hover-dns-updater:production-ci
