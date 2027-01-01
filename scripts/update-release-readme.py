@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Update the README version row for an already-pushed release tag."""
+"""Update the README version row for a release tag."""
 
 import re
 import sys

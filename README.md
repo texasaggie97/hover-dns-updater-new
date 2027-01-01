@@ -185,38 +185,45 @@ restart a container solely because it becomes unhealthy.
 Releasing
 =========
 
-Push a version tag to trigger the release workflow:
+Run the **Prepare release** workflow from **Actions → Prepare release → Run
+workflow** and enter the release tag:
 
 ```sh
-git tag v2.1.0
-git push origin v2.1.0
+gh workflow run prepare-release.yml -f tag=v2.1.0
 ```
 
 Tags must use `vMAJOR.MINOR.PATCH`, optionally followed by a prerelease suffix
-such as `-rc.1` or `-beta.2`; choose the suffix before pushing. The workflow
-updates the README Versions row on `main` in a separate commit, then builds
-the image from the tagged commit, pushes
-`texasaggie97/hover-dns-updater:<tag>`, and creates a GitHub Release with
-generated notes. Prereleases are marked as such and do not update `latest`;
-stable releases promote their image to `latest` after the GitHub Release.
-Because the tag already exists, its README does not contain the separate
-version update unless it was updated before tagging. Review open pull requests
-and select the intended commit before pushing the tag; the workflow does not
-perform an interactive confirmation.
+such as `-rc.1` or `-beta.2`. The workflow:
 
-The repository Actions secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`
-must contain Docker Hub credentials with permission to push the image. Missing
-publication secrets fail the job before it commits the README update. The
-`RELEASE_BRANCH_TOKEN` secret must contain a GitHub token with repository
-contents read/write permission from an account allowed to bypass `main` branch
-protection. For the current branch rules, an administrator's fine-grained
-personal access token scoped to this repository can be used. Limit access to
-creating release tags, because the workflow uses this token to update `main`.
-Add the token as a repository Actions secret in GitHub settings or with
-`gh secret set RELEASE_BRANCH_TOKEN`.
-The workflow's `GITHUB_TOKEN` separately needs permission to create releases.
-If publication fails, inspect the workflow log, README commit, image, and
-GitHub Release before retrying the run.
+1. Updates the README Versions row on a `release/readme-<tag>` branch and
+   opens a pull request for that change.
+2. Creates an annotated tag on the current `main` commit (the tag message
+   defaults to `Release <tag>`, or uses the workflow's description input) and
+   pushes it.
+
+The tag push runs the Python and Docker test workflows first. Only after both
+pass does the Release workflow build the image from the tagged commit, push
+`texasaggie97/hover-dns-updater:<tag>`, create a GitHub Release with generated
+notes, and promote stable images to `latest`. Prereleases are marked as such
+and do not update `latest`. Once all of that succeeds, the Release workflow
+verifies and merges the README pull request (it only merges when the pull
+request changes just `README.md` and lists the tag). Review open pull requests
+and select the intended commit before running the workflow; it does not perform
+an interactive confirmation.
+
+The repository Actions secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` must
+contain Docker Hub credentials with permission to push the image. Missing
+publication secrets fail the release job before anything is published. The
+`RELEASE_BRANCH_TOKEN` secret must contain a GitHub token that can push
+`release/*` branches and tags and open pull requests (for example an
+administrator's fine-grained personal access token scoped to this repository).
+Limit access to creating release tags, because the Prepare release workflow
+uses this token to create the release branch, pull request, and tag. Add the
+token as a repository Actions secret in GitHub settings or with
+`gh secret set RELEASE_BRANCH_TOKEN`. The Release workflow's `GITHUB_TOKEN`
+needs `contents: write` and `pull-requests: write` to publish the release and
+merge the README pull request. If publication fails, inspect the workflow log,
+pull request, image, and GitHub Release before retrying the run.
 
 Contributing
 ============

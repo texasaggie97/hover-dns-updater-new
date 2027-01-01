@@ -1,0 +1,118 @@
+name: Prepare release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (vMAJOR.MINOR.PATCH, optional prerelease suffix)"
+        required: true
+        type: string
+      description:
+        description: "Annotated tag message (defaults to 'Release <tag>')"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-preparation
+  queue: max
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate release tag
+        id: release
+        shell: bash
+        env:
+          TAG_INPUT: ${{ inputs.tag }}
+        run: |
+          tag="$TAG_INPUT"
+          if [[ ! "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
+            echo "Invalid release tag: $tag (expected vMAJOR.MINOR.PATCH with an optional prerelease suffix)" >&2
+            exit 1
+          fi
+          if (( ${#tag} > 128 )); then
+            echo "Release tag exceeds Docker's 128-character limit." >&2
+            exit 1
+          fi
+
+          {
+            echo "tag=$tag"
+            echo "branch=release/readme-$tag"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check release credentials
+        env:
+          RELEASE_BRANCH_TOKEN: ${{ secrets.RELEASE_BRANCH_TOKEN }}
+        run: |
+          if [[ -z "$RELEASE_BRANCH_TOKEN" ]]; then
+            echo "::error::Set the RELEASE_BRANCH_TOKEN secret to a token allowed to push release branches and tags."
+            exit 1
+          fi
+
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          token: ${{ secrets.RELEASE_BRANCH_TOKEN }}
+          fetch-depth: 0
+
+      - name: Check tag does not exist
+        shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          existing="$(git ls-remote --tags origin "refs/tags/$TAG")"
+          if [[ -n "$existing" ]]; then
+            echo "::error::Tag $TAG already exists; refusing to move or overwrite it." >&2
+            exit 1
+          fi
+
+      - name: Update README on a release branch
+        id: readme
+        shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          BRANCH: ${{ steps.release.outputs.branch }}
+        run: |
+          python scripts/update-release-readme.py "$TAG" README.md
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- README.md; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git checkout -b "$BRANCH"
+          git add README.md
+          git commit -m "Update README versions for $TAG"
+          git push origin "HEAD:refs/heads/$BRANCH"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Open README pull request
+        if: steps.readme.outputs.changed == 'true'
+        shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          BRANCH: ${{ steps.release.outputs.branch }}
+          GH_TOKEN: ${{ secrets.RELEASE_BRANCH_TOKEN }}
+        run: |
+          gh pr create \
+            --repo "$GITHUB_REPOSITORY" \
+            --base main \
+            --head "$BRANCH" \
+            --title "Update README versions for $TAG" \
+            --body "Update the README Versions row for $TAG. The Release workflow merges this pull request after the tests, Docker image push, and GitHub Release succeed."
+
+      - name: Create and push annotated release tag
+        shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          DESCRIPTION: ${{ inputs.description }}
+        run: |
+          message="${DESCRIPTION:-Release $TAG}"
+          git tag -a "$TAG" -m "$message" refs/remotes/origin/main
+          git push origin "refs/tags/$TAG"
