@@ -162,10 +162,13 @@ def test_prepare_release_pushes_annotated_tag():
 
 def test_release_waits_for_tests_before_publishing():
     workflow = WORKFLOW.read_text()
-    assert "  test-package:\n    uses: ./.github/workflows/test-package.yml" in workflow
-    assert "  test-docker:\n    uses: ./.github/workflows/test-docker.yml" in workflow
+    assert "    uses: ./.github/workflows/test-package.yml\n" in workflow
+    assert "    uses: ./.github/workflows/test-docker.yml\n" in workflow
     release_job = workflow.split("\n  release:\n", 1)[1]
-    assert "    needs: [test-package, test-docker]" in release_job
+    assert "    needs: [test-package, test-docker]\n" in release_job
+    assert release_job.index("needs: [test-package, test-docker]") < release_job.index(
+        "steps:"
+    )
 
 
 def test_test_workflows_are_reusable():
