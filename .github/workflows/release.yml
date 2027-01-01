@@ -27,7 +27,6 @@ jobs:
     needs: [test-package, test-docker]
     permissions:
       contents: write
-      pull-requests: write
     runs-on: ubuntu-latest
     steps:
       - name: Check out release tag
@@ -101,34 +100,3 @@ jobs:
           docker buildx imagetools create \
             --tag texasaggie97/hover-dns-updater:latest \
             "texasaggie97/hover-dns-updater:$TAG"
-
-      - name: Merge README pull request
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.release.outputs.tag }}
-        run: |
-          branch="release/readme-$TAG"
-          number="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$branch" --state open --json number --jq '.[0].number // empty')"
-          if [[ -z "$number" ]]; then
-            echo "::error::No open README pull request found for branch $branch; update the README manually for $TAG." >&2
-            exit 1
-          fi
-
-          head="$(gh pr view "$number" --repo "$GITHUB_REPOSITORY" --json headRefName --jq .headRefName)"
-          base="$(gh pr view "$number" --repo "$GITHUB_REPOSITORY" --json baseRefName --jq .baseRefName)"
-          files="$(gh pr view "$number" --repo "$GITHUB_REPOSITORY" --json files --jq '.files[].path')"
-          if [[ "$head" != "$branch" || "$base" != "main" || "$files" != "README.md" ]]; then
-            echo "::error::Pull request #$number is not the expected README update ($head -> $base; files: $files)" >&2
-            exit 1
-          fi
-
-          if ! gh api "repos/$GITHUB_REPOSITORY/contents/README.md?ref=$branch" --jq .content \
-              | base64 --decode \
-              | grep -E '^\| Versions \|' \
-              | grep -Fq "$TAG"; then
-            echo "::error::Pull request #$number README does not list $TAG" >&2
-            exit 1
-          fi
-
-          gh pr merge "$number" --repo "$GITHUB_REPOSITORY" --merge --delete-branch

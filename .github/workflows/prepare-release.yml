@@ -1,6 +1,8 @@
 name: Prepare release
 
 on:
+  schedule:
+    - cron: "0 13 1 * *"
   workflow_dispatch:
     inputs:
       tag:
@@ -8,7 +10,7 @@ on:
         required: true
         type: string
       description:
-        description: "Annotated tag message (defaults to 'Release <tag>')"
+        description: "Annotated tag message (defaults to generated release notes)"
         required: false
         type: string
         default: ""
@@ -23,34 +25,17 @@ concurrency:
 jobs:
   prepare:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
     steps:
-      - name: Validate release tag
-        id: release
-        shell: bash
-        env:
-          TAG_INPUT: ${{ inputs.tag }}
-        run: |
-          tag="$TAG_INPUT"
-          if [[ ! "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
-            echo "Invalid release tag: $tag (expected vMAJOR.MINOR.PATCH with an optional prerelease suffix)" >&2
-            exit 1
-          fi
-          if (( ${#tag} > 128 )); then
-            echo "Release tag exceeds Docker's 128-character limit." >&2
-            exit 1
-          fi
-
-          {
-            echo "tag=$tag"
-            echo "branch=release/readme-$tag"
-          } >> "$GITHUB_OUTPUT"
-
       - name: Check release credentials
         env:
           RELEASE_BRANCH_TOKEN: ${{ secrets.RELEASE_BRANCH_TOKEN }}
         run: |
           if [[ -z "$RELEASE_BRANCH_TOKEN" ]]; then
-            echo "::error::Set the RELEASE_BRANCH_TOKEN secret to a token allowed to push release branches and tags."
+            echo "::error::Set the RELEASE_BRANCH_TOKEN secret to a token allowed to push release branches and tags and open pull requests."
             exit 1
           fi
 
@@ -61,18 +46,23 @@ jobs:
           token: ${{ secrets.RELEASE_BRANCH_TOKEN }}
           fetch-depth: 0
 
-      - name: Check tag does not exist
+      - name: Plan release
+        id: release
         shell: bash
         env:
-          TAG: ${{ steps.release.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          TAG_INPUT: ${{ inputs.tag }}
         run: |
-          existing="$(git ls-remote --tags origin "refs/tags/$TAG")"
-          if [[ -n "$existing" ]]; then
-            echo "::error::Tag $TAG already exists; refusing to move or overwrite it." >&2
-            exit 1
+          if [[ "$EVENT_NAME" == "schedule" ]]; then
+            python scripts/plan-release.py --scheduled
+          else
+            python scripts/plan-release.py --tag "$TAG_INPUT"
           fi
 
       - name: Update README on a release branch
+        if: steps.release.outputs.skip != 'true'
         id: readme
         shell: bash
         env:
@@ -93,26 +83,74 @@ jobs:
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Open README pull request
-        if: steps.readme.outputs.changed == 'true'
+        if: steps.release.outputs.skip != 'true' && steps.readme.outputs.changed == 'true'
+        id: pr
         shell: bash
         env:
           TAG: ${{ steps.release.outputs.tag }}
           BRANCH: ${{ steps.release.outputs.branch }}
           GH_TOKEN: ${{ secrets.RELEASE_BRANCH_TOKEN }}
         run: |
-          gh pr create \
+          url="$(gh pr create \
             --repo "$GITHUB_REPOSITORY" \
             --base main \
             --head "$BRANCH" \
             --title "Update README versions for $TAG" \
-            --body "Update the README Versions row for $TAG. The Release workflow merges this pull request after the tests, Docker image push, and GitHub Release succeed."
+            --body "Update the README Versions row for $TAG.")"
+          number="$(gh pr view "$url" --repo "$GITHUB_REPOSITORY" --json number --jq .number)"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
 
-      - name: Create and push annotated release tag
+      - name: Wait for pull request checks
+        if: steps.pr.outputs.number != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          checks=0
+          for _ in $(seq 1 30); do
+            checks="$(gh pr checks "$NUMBER" --repo "$GITHUB_REPOSITORY" --json name --jq 'length' 2>/dev/null || echo 0)"
+            if [[ "$checks" -ge 2 ]]; then
+              break
+            fi
+            sleep 10
+          done
+          if [[ "$checks" -lt 2 ]]; then
+            echo "::error::Expected the Python and Docker test checks on pull request #$NUMBER" >&2
+            exit 1
+          fi
+          gh pr checks "$NUMBER" --repo "$GITHUB_REPOSITORY" --watch --interval 10
+
+      - name: Merge README pull request
+        if: steps.pr.outputs.number != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          gh pr merge "$NUMBER" --repo "$GITHUB_REPOSITORY" --merge --delete-branch
+          git fetch origin main
+
+      - name: Generate release notes
+        if: steps.release.outputs.skip != 'true'
         shell: bash
         env:
           TAG: ${{ steps.release.outputs.tag }}
+          PREVIOUS_TAG: ${{ steps.release.outputs.previous_tag }}
           DESCRIPTION: ${{ inputs.description }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          message="${DESCRIPTION:-Release $TAG}"
-          git tag -a "$TAG" -m "$message" refs/remotes/origin/main
+          if [[ -n "$DESCRIPTION" ]]; then
+            printf '%s\n' "$DESCRIPTION" > annotation.txt
+          else
+            python scripts/generate-release-notes.py "$TAG" "$PREVIOUS_TAG" > annotation.txt
+          fi
+
+      - name: Create and push annotated release tag
+        if: steps.release.outputs.skip != 'true'
+        shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          git tag -a "$TAG" -F annotation.txt refs/remotes/origin/main
           git push origin "refs/tags/$TAG"

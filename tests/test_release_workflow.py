@@ -102,62 +102,41 @@ def test_missing_branch_token_fails_before_publication():
     assert "RELEASE_BRANCH_TOKEN" in result.stdout
 
 
-@pytest.mark.parametrize(
-    ("tag", "branch"),
-    [
-        ("v1.2.3", "release/readme-v1.2.3"),
-        ("v2.0.2-rc.1", "release/readme-v2.0.2-rc.1"),
-        ("v1.2.3-" + "a" * 121, "release/readme-v1.2.3-" + "a" * 121),
-    ],
-)
-def test_prepare_release_tag(tmp_path, tag, branch):
+def test_prepare_release_runs_monthly_and_manually():
     workflow = PREPARE_WORKFLOW.read_text()
-    script = (
-        workflow.split("      - name: Validate release tag\n", 1)[1]
-        .split("        run: |\n", 1)[1]
-        .split("\n      - name:", 1)[0]
-    )
-    output = tmp_path / "output"
-    result = subprocess.run(
-        ["bash", "-e", "-c", textwrap.dedent(script)],
-        env={**os.environ, "TAG_INPUT": tag, "GITHUB_OUTPUT": str(output)},
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == 0, result.stderr
-    assert output.read_text().splitlines() == [f"tag={tag}", f"branch={branch}"]
+    assert "  schedule:\n" in workflow
+    assert '    - cron: "0 13 1 * *"\n' in workflow
+    assert "  workflow_dispatch:\n" in workflow
 
 
-@pytest.mark.parametrize("tag", ["v", "v01.2.3", "v1.2.3-rc..1", "v1.2.3-" + "a" * 122])
-def test_prepare_release_rejects_invalid_tags(tmp_path, tag):
+def test_prepare_release_uses_scripts():
     workflow = PREPARE_WORKFLOW.read_text()
-    script = (
-        workflow.split("      - name: Validate release tag\n", 1)[1]
-        .split("        run: |\n", 1)[1]
-        .split("\n      - name:", 1)[0]
-    )
-    output = tmp_path / "output"
-    result = subprocess.run(
-        ["bash", "-e", "-c", textwrap.dedent(script)],
-        env={**os.environ, "TAG_INPUT": tag, "GITHUB_OUTPUT": str(output)},
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode != 0
-    assert not output.exists()
+    assert "python scripts/plan-release.py --scheduled" in workflow
+    assert 'python scripts/plan-release.py --tag "$TAG_INPUT"' in workflow
+    assert 'python scripts/generate-release-notes.py "$TAG" "$PREVIOUS_TAG"' in workflow
+    assert 'python scripts/update-release-readme.py "$TAG" README.md' in workflow
 
 
-def test_prepare_release_opens_pull_request_before_pushing_tag():
+def test_prepare_release_orders_pr_checks_merge_before_tag():
     workflow = PREPARE_WORKFLOW.read_text()
     create_pr = workflow.index("gh pr create")
+    checks = workflow.index("gh pr checks")
+    merge = workflow.index("gh pr merge")
+    tag = workflow.index('git tag -a "$TAG"')
     push_tag = workflow.index('git push origin "refs/tags/$TAG"')
-    more = workflow.index('git tag -a "$TAG"')
-    assert create_pr < more < push_tag
+    assert create_pr < checks < merge < tag < push_tag
 
 
 def test_prepare_release_pushes_annotated_tag():
     workflow = PREPARE_WORKFLOW.read_text()
-    assert 'git tag -a "$TAG" -m "$message" refs/remotes/origin/main' in workflow
+    assert 'git tag -a "$TAG" -F annotation.txt refs/remotes/origin/main' in workflow
+
+
+def test_prepare_release_opens_pull_request_with_branch_token():
+    workflow = PREPARE_WORKFLOW.read_text()
+    step = workflow.split("      - name: Open README pull request\n", 1)[1]
+    step = step.split("\n      - name:", 1)[0]
+    assert "GH_TOKEN: ${{ secrets.RELEASE_BRANCH_TOKEN }}" in step
 
 
 def test_release_waits_for_tests_before_publishing():
@@ -177,15 +156,14 @@ def test_test_workflows_are_reusable():
         assert "  workflow_call:\n" in workflow
 
 
-def test_release_merges_readme_pull_request_last():
+def test_release_only_publishes_without_merging_pull_requests():
     workflow = WORKFLOW.read_text()
-    assert "Update README on main" not in workflow
-    merge = workflow.index("      - name: Merge README pull request\n")
+    assert "Merge README pull request" not in workflow
+    assert "pull-requests: write" not in workflow
+    assert "gh pr merge" not in workflow
     promote = workflow.index("      - name: Promote stable image to latest\n")
-    assert promote < merge
-    merge_script = workflow[merge:]
-    assert "release/readme-$TAG" in merge_script
-    assert "gh pr merge" in merge_script
+    build = workflow.index("      - name: Build and push Docker image\n")
+    assert build < promote
 
 
 @pytest.mark.parametrize(
