@@ -1,0 +1,34 @@
+name: Verify release token
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe release token permissions
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.RELEASE_BRANCH_TOKEN }}
+        run: |
+          if [[ -z "$TOKEN" ]]; then
+            echo "RELEASE_BRANCH_TOKEN secret is empty"
+            exit 1
+          fi
+          probe() {
+            local method="$1" path="$2" label="$3" code
+            code="$(curl -s -o /tmp/body.json -w '%{http_code}' -X "$method" \
+              -H "Authorization: Bearer $TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "https://api.github.com$path")"
+            printf '%s: HTTP %s %s\n' "$label" "$code" "$(head -c 300 /tmp/body.json | tr -d '\n')"
+          }
+          probe GET "/repos/$GITHUB_REPOSITORY" repo-metadata
+          probe POST "/repos/$GITHUB_REPOSITORY/pulls" probe-pull-request-write
+          probe POST "/repos/$GITHUB_REPOSITORY/git/refs" probe-contents-write
